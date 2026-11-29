@@ -1,0 +1,40 @@
+# Python environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Local databases and generated history
+*.db
+*.sqlite
+*.sqlite3
+
+# Large local model files and caches
+models/*
+!models/.gitkeep
+.cache/
+huggingface/
+.huggingface/
+
+# Jupyter temporary files
+.ipynb_checkpoints/
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Generated outputs
+reports/*.csv
+reports/*.json

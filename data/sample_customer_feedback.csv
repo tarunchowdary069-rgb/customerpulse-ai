@@ -1,0 +1,10 @@
+text,expected_sentiment,source
+"The support team resolved my issue quickly and kept me updated.",positive,email
+"The product is easy to use and has made our workflow much faster.",positive,survey
+"I am satisfied with the quality and would recommend it.",positive,review
+"My order arrived late and nobody responded to my messages.",negative,email
+"The app keeps crashing whenever I try to submit a report.",negative,survey
+"I was charged twice and still have not received a refund.",negative,review
+"The package arrived yesterday.",neutral,survey
+"The latest update changed the menu layout.",neutral,review
+"I contacted support about my account settings.",neutral,email
