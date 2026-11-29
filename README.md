@@ -16,7 +16,7 @@ py -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-Set the access token required to authenticate to the API and dashboard:
+Set an access token for local development. The dashboard reads `CUSTOMERPULSE_ACCESS_TOKEN` from Streamlit secrets first and falls back to this environment variable; the FastAPI demo continues to read the environment variable:
 
 ```powershell
 $env:CUSTOMERPULSE_ACCESS_TOKEN = "choose-a-long-random-access-token"
@@ -26,19 +26,21 @@ CustomerPulse runs `cardiffnlp/twitter-roberta-base-sentiment-latest` locally on
 
 ## Run
 
-Start the REST API in one terminal:
-
-```powershell
-uvicorn app.api:app --reload
-```
-
-Start the dashboard in another terminal:
+Run the Streamlit dashboard directly; it uses the local preprocessing, model, database, and analytics modules and does not need the FastAPI server:
 
 ```powershell
 streamlit run app/streamlit_app.py
 ```
 
-Open the Streamlit URL shown in the terminal and sign in with the configured `CUSTOMERPULSE_ACCESS_TOKEN`. The dashboard supports single-feedback analysis, CSV uploads, sentiment counts, confidence averages, and recent analyzed feedback.
+For Streamlit Community Cloud, add `CUSTOMERPULSE_ACCESS_TOKEN` to the app's **Settings → Secrets**. The dashboard uses that secret before checking the environment. The local transformer downloads its model on first use and caches it in the runtime's local Hugging Face cache.
+
+The FastAPI application is still available separately for API demonstrations:
+
+```powershell
+uvicorn app.api:app --reload
+```
+
+Open the Streamlit URL shown in the terminal and sign in with the configured `CUSTOMERPULSE_ACCESS_TOKEN`. The dashboard supports single-feedback analysis, CSV uploads, sentiment counts, confidence averages, recent analyzed feedback, and CSV downloads of the history.
 
 ## API
 

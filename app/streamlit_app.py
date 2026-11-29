@@ -1,75 +1,60 @@
-"""Streamlit dashboard for authenticated customer feedback analysis."""
+"""Self-contained Streamlit dashboard for customer feedback analysis."""
 
-import hmac
 import os
 
-import httpx
 import pandas as pd
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 
+from app.model_service import SentimentServiceError
+from app.streamlit_service import (
+    analyze_feedback,
+    analyze_feedback_csv,
+    get_configured_access_token,
+    get_dashboard_data,
+    is_valid_access_token,
+)
 
-API_URL = os.getenv("CUSTOMERPULSE_API_URL", "http://127.0.0.1:8000").rstrip("/")
 
 st.set_page_config(page_title="CustomerPulse AI", page_icon="📊", layout="wide")
 st.title("CustomerPulse AI")
 st.caption("Understand customer feedback with local transformer sentiment analysis.")
 
+try:
+    configured_token = get_configured_access_token(st.secrets, os.environ)
+except StreamlitSecretNotFoundError:
+    configured_token = get_configured_access_token({}, os.environ)
 
-def api_request(
-    method: str,
-    path: str,
-    token: str,
-    **kwargs: object,
-) -> httpx.Response:
-    try:
-        response = httpx.request(
-            method,
-            f"{API_URL}{path}",
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=30.0,
-            **kwargs,
-        )
-        response.raise_for_status()
-        return response
-    except httpx.HTTPStatusError as exc:
-        detail = exc.response.text
-        raise RuntimeError(
-            f"API returned HTTP {exc.response.status_code}: {detail}"
-        ) from exc
-    except httpx.RequestError as exc:
-        raise RuntimeError(f"Could not connect to the API at {API_URL}.") from exc
-
-
-if "access_token" not in st.session_state:
-    st.session_state.access_token = ""
+if "authenticated" not in st.session_state:
+    st.session_state.authenticated = False
 
 with st.sidebar:
     st.subheader("Sign in")
     token_input = st.text_input("Access token", type="password")
     if st.button("Sign in", use_container_width=True):
-        if not token_input:
+        if not configured_token:
+            st.error(
+                "Set CUSTOMERPULSE_ACCESS_TOKEN in Streamlit secrets or the environment."
+            )
+        elif not token_input:
             st.error("Enter your access token.")
+        elif is_valid_access_token(token_input, configured_token):
+            st.session_state.authenticated = True
+            st.rerun()
         else:
-            try:
-                api_request("GET", "/feedback", token_input, params={"limit": 1})
-                st.session_state.access_token = token_input
-                st.rerun()
-            except RuntimeError as exc:
-                st.error(str(exc))
-    if st.session_state.access_token and st.button("Sign out", use_container_width=True):
-        st.session_state.access_token = ""
+            st.error("A valid access token is required.")
+    if st.session_state.authenticated and st.button("Sign out", use_container_width=True):
+        st.session_state.authenticated = False
         st.rerun()
 
-token = st.session_state.access_token
-if not token:
+if not st.session_state.authenticated:
     st.info("Sign in with the configured access token to view and analyze feedback.")
     st.stop()
 
 try:
-    records = api_request("GET", "/feedback", token).json()
-    metrics = api_request("GET", "/analytics", token).json()
-except RuntimeError as exc:
-    st.error(str(exc))
+    records, metrics = get_dashboard_data()
+except OSError as exc:
+    st.error(f"Could not read the feedback history: {exc}")
     st.stop()
 
 counts = metrics["sentiment_counts"]
@@ -88,10 +73,10 @@ with left:
         submitted = st.form_submit_button("Analyze sentiment", type="primary")
     if submitted:
         try:
-            api_request("POST", "/feedback", token, json={"text": text})
+            analyze_feedback(text)
             st.success("Feedback analyzed and saved.")
             st.rerun()
-        except RuntimeError as exc:
+        except (ValueError, SentimentServiceError, OSError) as exc:
             st.error(str(exc))
 
 with right:
@@ -100,15 +85,10 @@ with right:
     upload = st.file_uploader("Choose a CSV file", type=["csv"])
     if upload and st.button("Analyze uploaded feedback"):
         try:
-            response = api_request(
-                "POST",
-                "/feedback/upload",
-                token,
-                files={"file": (upload.name, upload.getvalue(), "text/csv")},
-            )
-            st.success(f"Analyzed and saved {len(response.json())} feedback records.")
+            results = analyze_feedback_csv(upload.getvalue())
+            st.success(f"Analyzed and saved {len(results)} feedback records.")
             st.rerun()
-        except RuntimeError as exc:
+        except (ValueError, SentimentServiceError, OSError) as exc:
             st.error(str(exc))
 
 st.subheader("Sentiment distribution")
@@ -119,12 +99,21 @@ st.bar_chart(chart_data, x="Sentiment", y="Feedback count", color="Sentiment")
 
 st.subheader("Recent feedback")
 if records:
-    table = pd.DataFrame(records)
-    table["confidence"] = table["confidence"].astype(float).map(lambda value: f"{value:.1%}")
+    history = pd.DataFrame(records)
+    display_history = history.copy()
+    display_history["confidence"] = display_history["confidence"].astype(float).map(
+        lambda value: f"{value:.1%}"
+    )
     st.dataframe(
-        table[["created_at", "text", "sentiment", "confidence"]],
+        display_history[["created_at", "text", "sentiment", "confidence"]],
         use_container_width=True,
         hide_index=True,
+    )
+    st.download_button(
+        "Download feedback history",
+        data=history.to_csv(index=False).encode("utf-8"),
+        file_name="customerpulse_feedback.csv",
+        mime="text/csv",
     )
 else:
     st.info("No feedback has been analyzed yet.")
