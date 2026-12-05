@@ -31,7 +31,7 @@ if "authenticated" not in st.session_state:
 with st.sidebar:
     st.subheader("Sign in")
     token_input = st.text_input("Access token", type="password")
-    if st.button("Sign in", use_container_width=True):
+    if st.button("Sign in", width="stretch"):
         if not configured_token:
             st.error(
                 "Set CUSTOMERPULSE_ACCESS_TOKEN in Streamlit secrets or the environment."
@@ -43,7 +43,7 @@ with st.sidebar:
             st.rerun()
         else:
             st.error("A valid access token is required.")
-    if st.session_state.authenticated and st.button("Sign out", use_container_width=True):
+    if st.session_state.authenticated and st.button("Sign out", width="stretch"):
         st.session_state.authenticated = False
         st.rerun()
 
@@ -106,7 +106,7 @@ if records:
     )
     st.dataframe(
         display_history[["created_at", "text", "sentiment", "confidence"]],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
     st.download_button(
