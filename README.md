@@ -235,3 +235,10 @@ This repository does not identify an author in its project files. Add the projec
 ## License status
 
 No project `LICENSE` file is present in the repository. The project's reuse and redistribution terms are therefore unspecified; add a license before distributing the project.
+## Live demonstration
+
+The deployed CustomerPulse AI dashboard is available at:
+
+https://customerpulse-ai-tarun.streamlit.app
+
+> The demonstration dashboard requires an access token supplied separately by the project owner.
